@@ -9,6 +9,18 @@ class SsoConfig
 {
     private static ?object $dbSettings = null;
 
+    /**
+     * services.* config exactly as built at boot. applyRuntimeConfig() later
+     * overwrites those keys with database values, so "what does .env/config
+     * provide?" must be answered from this snapshot — reading live config
+     * would mirror the database back as the env value, and a resubmitted
+     * admin form would then null its own override (the "credentials saved
+     * but provider says not configured" bug).
+     *
+     * @var array<string, mixed>|null
+     */
+    private static ?array $bootServicesConfig = null;
+
     public static function clearCache(): void
     {
         self::$dbSettings = null;
@@ -81,7 +93,10 @@ class SsoConfig
      */
     public static function resolveFromEnv(string $envKey, $default = null)
     {
-        $envValue = EnvFirstConfig::envEffective($envKey, null, self::configKeyForEnv($envKey));
+        $envValue = EnvFirstConfig::envEffective($envKey);
+        if ($envValue === null || $envValue === '') {
+            $envValue = self::bootConfigValue(self::configKeyForEnv($envKey));
+        }
         if ($envValue !== null && $envValue !== '') {
             return $envValue;
         }
@@ -180,6 +195,35 @@ class SsoConfig
         ];
     }
 
+    private static function bootConfigValue(?string $configKey): ?string
+    {
+        if ($configKey === null) {
+            return null;
+        }
+
+        self::captureBootConfig();
+        $value = self::$bootServicesConfig[$configKey] ?? null;
+
+        return ($value !== null && $value !== '') ? (string) $value : null;
+    }
+
+    private static function captureBootConfig(): void
+    {
+        if (self::$bootServicesConfig !== null) {
+            return;
+        }
+
+        self::$bootServicesConfig = [];
+        foreach ([
+            'services.microsoft.client_id', 'services.microsoft.client_secret',
+            'services.microsoft.redirect', 'services.microsoft.tenant',
+            'services.google.client_id', 'services.google.client_secret', 'services.google.redirect',
+            'services.linkedin.client_id', 'services.linkedin.client_secret', 'services.linkedin.redirect',
+        ] as $key) {
+            self::$bootServicesConfig[$key] = config($key);
+        }
+    }
+
     private static function configKeyForEnv(string $envKey): ?string
     {
         return match ($envKey) {
@@ -238,6 +282,18 @@ class SsoConfig
         return filter_var($db->{$column}, FILTER_VALIDATE_BOOLEAN);
     }
 
+    /**
+     * Show a provider's sign-in button only when the admin enabled it AND
+     * working credentials exist — a visible button must never dead-end in
+     * a "not configured" error.
+     */
+    public static function providerAvailable(string $provider): bool
+    {
+        self::ensureRuntimeConfig();
+
+        return self::providerLoginEnabled($provider) && self::providerConfigured($provider);
+    }
+
     public static function providerConfigured(string $provider): bool
     {
         return match ($provider) {
@@ -256,6 +312,9 @@ class SsoConfig
         if (! Schema::hasTable('setting')) {
             return;
         }
+
+        // Snapshot the boot-time config before this method overwrites it.
+        self::captureBootConfig();
 
         $appUrl = rtrim((string) config('app.url', ''), '/');
 

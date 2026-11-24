@@ -26,25 +26,30 @@
                                     ? hub_admin_units_enabled()
                                     : ((function_exists('states_enabled') && ! states_enabled())
                                         || (bool) config('deployment.admin_units_enabled', false));
-                                $showMicrosoftLogin = \App\Support\SsoConfig::microsoftEnabled() && ! $isCountryHub;
+                                $showMicrosoftLogin = \App\Support\SsoConfig::providerAvailable('microsoft') && ! $isCountryHub;
+                                $hasSocialRegister = $showMicrosoftLogin
+                                    || \App\Support\SsoConfig::providerAvailable('google')
+                                    || \App\Support\SsoConfig::providerAvailable('linkedin');
                             @endphp
+                            @if($hasSocialRegister)
                             <div class="btn-group" role="group" aria-label="Login with social media">
                                 @if($showMicrosoftLogin)
                                 <a href="{{ url('auth/microsoft') }}" class="btn btn-outline-primary"><i
                                         class="lni lni-microsoft"></i>
                                     Join with Microsoft</a>
                                 @endif
-                                @if(\App\Support\SsoConfig::googleEnabled())
+                                @if(\App\Support\SsoConfig::providerAvailable('google'))
                                 <a href="{{ url('auth/google') }}" class="btn btn-outline-danger"><i
                                         class="lni lni-google"></i>
                                     Join with Google</a>
                                 @endif
-                                @if(\App\Support\SsoConfig::linkedinEnabled())
+                                @if(\App\Support\SsoConfig::providerAvailable('linkedin'))
                                 <a href="{{ url('auth/linkedin') }}" class="btn btn-outline-primary"><i
                                         class="fab fa-linkedin"></i>
                                     Join with LinkedIn</a>
                                 @endif
                             </div>
+                            @endif
                         </div>
 
                         @csrf

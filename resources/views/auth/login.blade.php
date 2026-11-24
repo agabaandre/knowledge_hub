@@ -376,10 +376,10 @@
                         ? hub_admin_units_enabled()
                         : ((function_exists('states_enabled') && ! states_enabled())
                             || (bool) config('deployment.admin_units_enabled', false));
-                    $showMicrosoftLogin = SsoConfig::microsoftEnabled() && ! $isCountryHub;
-                    $hasSocialLogin = $showMicrosoftLogin
-                        || SsoConfig::googleEnabled()
-                        || SsoConfig::linkedinEnabled();
+                    $showMicrosoftLogin = SsoConfig::providerAvailable('microsoft') && ! $isCountryHub;
+                    $showGoogleLogin = SsoConfig::providerAvailable('google');
+                    $showLinkedinLogin = SsoConfig::providerAvailable('linkedin');
+                    $hasSocialLogin = $showMicrosoftLogin || $showGoogleLogin || $showLinkedinLogin;
                 @endphp
 
                 @if($hasSocialLogin)
@@ -403,13 +403,13 @@
                         <span>Microsoft</span>
                     </a>
                     @endif
-                    @if(SsoConfig::googleEnabled())
+                    @if($showGoogleLogin)
                     <a href="{{ url('auth/google') }}" class="btn-social btn-google">
                         <i class="lni lni-google"></i>
                         <span>Google</span>
                     </a>
                     @endif
-                    @if(SsoConfig::linkedinEnabled())
+                    @if($showLinkedinLogin)
                     <a href="{{ url('auth/linkedin') }}" class="btn-social btn-linkedin">
                         <i class="fab fa-linkedin"></i>
                         <span>LinkedIn</span>
