@@ -1249,7 +1249,7 @@
                                             @if($emailFields['mail_http_client_secret']['env_locked'] ?? false)<span class="email-env-badge"><i class="fa fa-lock"></i>.env</span>@endif
                                         </label>
                                         <input type="password" name="mail_http_client_secret" class="form-control" autocomplete="new-password"
-                                               placeholder="{{ !empty($emailFields['mail_http_client_secret']['db_value']) ? '•••••••• (leave blank to keep)' : 'Enter client secret' }}"
+                                               placeholder="{{ !empty($emailFields['mail_http_client_secret']['value']) ? '•••••••• (leave blank to keep)' : 'Enter client secret' }}"
                                                {{ ($emailFields['mail_http_client_secret']['env_locked'] ?? false) ? 'readonly' : '' }}>
                                 </div>
                 </div>
@@ -1284,7 +1284,7 @@
                                             @if($emailFields['exchange_client_secret']['env_locked'] ?? false)<span class="email-env-badge"><i class="fa fa-lock"></i>.env</span>@endif
                                         </label>
                                         <input type="password" name="exchange_client_secret" class="form-control" autocomplete="new-password"
-                                               placeholder="{{ !empty($emailFields['exchange_client_secret']['db_value']) ? '•••••••• (leave blank to keep)' : 'Enter client secret' }}"
+                                               placeholder="{{ !empty($emailFields['exchange_client_secret']['value']) ? '•••••••• (leave blank to keep)' : 'Enter client secret' }}"
                                                {{ ($emailFields['exchange_client_secret']['env_locked'] ?? false) ? 'readonly' : '' }}>
                             </div>
                         </div>
@@ -1362,7 +1362,7 @@
                                             @if($emailFields['mail_password']['env_locked'] ?? false)<span class="email-env-badge"><i class="fa fa-lock"></i>.env</span>@endif
                                         </label>
                                         <input type="password" name="mail_password" class="form-control" autocomplete="new-password"
-                                               placeholder="{{ !empty($emailFields['mail_password']['db_value']) ? '•••••••• (leave blank to keep)' : 'Enter SMTP password' }}"
+                                               placeholder="{{ !empty($emailFields['mail_password']['value']) ? '•••••••• (leave blank to keep)' : 'Enter SMTP password' }}"
                                                {{ ($emailFields['mail_password']['env_locked'] ?? false) ? 'readonly' : '' }}>
                         </div>
                     </div>
@@ -1393,7 +1393,7 @@
                                             @if($emailFields['mail_api_key']['env_locked'] ?? false)<span class="email-env-badge"><i class="fa fa-lock"></i>.env</span>@endif
                                         </label>
                                         <input type="password" name="mail_api_key" class="form-control" autocomplete="new-password"
-                                               placeholder="{{ !empty($emailFields['mail_api_key']['db_value']) ? '•••••••• (leave blank to keep)' : 'Enter API key' }}">
+                                               placeholder="{{ !empty($emailFields['mail_api_key']['value']) ? '•••••••• (leave blank to keep)' : 'Enter API key' }}">
                                 </div>
                             </div>
                                 <div class="col-md-6 js-api-field-secret">
@@ -1402,7 +1402,7 @@
                                             @if($emailFields['mail_api_secret']['env_locked'] ?? false)<span class="email-env-badge"><i class="fa fa-lock"></i>.env</span>@endif
                                         </label>
                                         <input type="password" name="mail_api_secret" class="form-control" autocomplete="new-password"
-                                               placeholder="{{ !empty($emailFields['mail_api_secret']['db_value']) ? '•••••••• (leave blank to keep)' : 'Enter API secret' }}">
+                                               placeholder="{{ !empty($emailFields['mail_api_secret']['value']) ? '•••••••• (leave blank to keep)' : 'Enter API secret' }}">
                                     </div>
                                 </div>
                                 <div class="col-md-6 js-api-field-domain">
@@ -1668,13 +1668,14 @@
                                     Authentication & Social Sign-In
                                 </div>
                                 <div class="form-group">
-                                    <div class="form-check mt-2">
-                                        <input type="checkbox" class="form-check-input" id="allow_email_password_accounts_social_login" name="allow_email_password_accounts_social_login" value="1" @if(!isset($settings->allow_email_password_accounts_social_login) || $settings->allow_email_password_accounts_social_login) checked @endif>
+                                    <input type="hidden" name="allow_email_password_accounts_social_login" value="0">
+                                    <div class="form-check form-switch mt-2">
+                                        <input type="checkbox" role="switch" class="form-check-input" id="allow_email_password_accounts_social_login" name="allow_email_password_accounts_social_login" value="1" @if(!empty($settings->allow_email_password_accounts_social_login)) checked @endif>
                                         <label class="form-check-label" for="allow_email_password_accounts_social_login">
                                             Allow email/password accounts to sign in with social login
                                         </label>
                                     </div>
-                                    <small class="info-text d-block">When enabled, users who originally registered with email/password can use social login if the email matches. A successful social login verifies unverified accounts and updates sign-in method to social.</small>
+                                    <small class="info-text d-block">Off by default (fail-closed since the Nov 2026 incident). When enabled, a user who registered with email/password can also sign in socially if the provider verifies the same email; the account keeps its password and gains the social link.</small>
                                 </div>
                                 <p class="text-muted small mb-0">
                                     Microsoft, Google, and LinkedIn credentials are configured on the <strong>Social Login</strong> tab. Saving general settings does not change sign-in provider toggles.
@@ -1682,8 +1683,9 @@
                                 @if(\Illuminate\Support\Facades\Schema::hasColumn('setting', 'block_disposable_email_registration'))
                                 <hr class="my-3">
                                 <div class="form-group mb-2">
-                                    <div class="form-check">
-                                        <input type="checkbox" class="form-check-input" id="block_disposable_email_registration" name="block_disposable_email_registration" value="1" @if(!isset($settings->block_disposable_email_registration) || $settings->block_disposable_email_registration) checked @endif>
+                                    <input type="hidden" name="block_disposable_email_registration" value="0">
+                                    <div class="form-check form-switch">
+                                        <input type="checkbox" role="switch" class="form-check-input" id="block_disposable_email_registration" name="block_disposable_email_registration" value="1" @if(!isset($settings->block_disposable_email_registration) || $settings->block_disposable_email_registration) checked @endif>
                                         <label class="form-check-label" for="block_disposable_email_registration">
                                             Block temporary / disposable email addresses at registration
                                         </label>

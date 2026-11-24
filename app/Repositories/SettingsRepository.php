@@ -324,11 +324,14 @@ class SettingsRepository
             $settings->show_publication_card_file_type_badge = $request->boolean('show_publication_card_file_type_badge');
         }
 
-        if (Schema::hasColumn('setting', 'allow_email_password_accounts_social_login')) {
-            $settings->allow_email_password_accounts_social_login = (bool)$request->boolean('allow_email_password_accounts_social_login', true);
+        // Only when the form actually carried the field (hidden 0 + checkbox 1),
+        // so partial saves never silently reset these toggles; absence of a
+        // value must not default to "on".
+        if (Schema::hasColumn('setting', 'allow_email_password_accounts_social_login') && $request->has('allow_email_password_accounts_social_login')) {
+            $settings->allow_email_password_accounts_social_login = self::parseSubmittedBoolean($request, 'allow_email_password_accounts_social_login');
         }
-        if (Schema::hasColumn('setting', 'block_disposable_email_registration')) {
-            $settings->block_disposable_email_registration = (bool) $request->boolean('block_disposable_email_registration', true);
+        if (Schema::hasColumn('setting', 'block_disposable_email_registration') && $request->has('block_disposable_email_registration')) {
+            $settings->block_disposable_email_registration = self::parseSubmittedBoolean($request, 'block_disposable_email_registration');
         }
         if (Schema::hasColumn('setting', 'blocked_email_domains')) {
             $settings->blocked_email_domains = self::normalizeBlockedEmailDomainsInput(
@@ -679,12 +682,16 @@ class SettingsRepository
 
     private function applyEmailSettings(Setting $settings, Request $request): void
     {
-        $envDriver = \App\Support\EmailConfig::envDriverFromEnv();
-        $submittedDriver = $request->input('email_driver', 'exchange');
-        $submittedDriver = \App\Support\EmailDrivers::isSupported((string) $submittedDriver)
-            ? \App\Support\EmailDrivers::normalize((string) $submittedDriver)
-            : 'exchange';
-        $settings->email_driver = $submittedDriver !== $envDriver ? $submittedDriver : null;
+        // A save without the email form (other Configure tabs post to the same
+        // endpoint) must not reset the stored driver to the 'exchange' default.
+        if ($request->has('email_driver')) {
+            $envDriver = \App\Support\EmailConfig::envDriverFromEnv();
+            $submittedDriver = $request->input('email_driver', 'exchange');
+            $submittedDriver = \App\Support\EmailDrivers::isSupported((string) $submittedDriver)
+                ? \App\Support\EmailDrivers::normalize((string) $submittedDriver)
+                : 'exchange';
+            $settings->email_driver = $submittedDriver !== $envDriver ? $submittedDriver : null;
+        }
 
         \App\Support\EnvFirstConfig::applySubmittedOverride($settings, $request, 'mail_host', 'MAIL_HOST', 'mail_host');
         \App\Support\EnvFirstConfig::applySubmittedOverride($settings, $request, 'mail_port', 'MAIL_PORT', 'mail_port', false, '587');

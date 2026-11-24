@@ -15,13 +15,14 @@ class AuthThrottleTest extends TestCase
 
     public function test_social_login_is_throttled_per_ip(): void
     {
+        // Per-IP allows 30/min (shared office NAT); the 31st must be rejected.
         $statuses = [];
-        for ($i = 0; $i < 7; $i++) {
+        for ($i = 0; $i < 32; $i++) {
             $statuses[] = $this->postJson('/api/social-login', ['provider' => 'google'])->status();
         }
 
         $this->assertContains(429, $statuses, 'Expected a 429 after repeated social-login attempts');
-        $this->assertLessThanOrEqual(5, count(array_filter($statuses, fn ($s) => $s !== 429)));
+        $this->assertLessThanOrEqual(30, count(array_filter($statuses, fn ($s) => $s !== 429)));
     }
 
     public function test_login_is_throttled_per_target_email(): void

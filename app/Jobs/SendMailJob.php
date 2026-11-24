@@ -35,6 +35,15 @@ class SendMailJob implements ShouldQueue
      */
     public function handle()
     {
+        // Long-lived queue workers keep the config from their boot; re-apply
+        // the admin-configured mail driver and credentials for every send.
+        try {
+            \App\Support\EmailConfig::clearCache();
+            \App\Support\EmailConfig::applyRuntimeConfig();
+        } catch (\Throwable $e) {
+            \Log::warning('SendMailJob: could not refresh email runtime config: '.$e->getMessage());
+        }
+
         $request = is_array($this->data) ? (object) $this->data : $this->data;
         $to = $request->email ?? $request->to ?? null;
         if (!$to) {

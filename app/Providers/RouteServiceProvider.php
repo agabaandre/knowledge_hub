@@ -92,10 +92,11 @@ class RouteServiceProvider extends ServiceProvider
         });
 
         // Credential endpoints (login, register, social-login, forgot-password,
-        // refresh): 5/min per IP, and 5/min per target email when one is sent,
-        // so an attacker cannot hammer one account from many IPs either.
+        // refresh): 30/min per IP — offices behind one NAT share this bucket,
+        // so it must fit a building full of staff while still stopping bursts —
+        // plus a strict 5/min per target email against credential stuffing.
         RateLimiter::for('auth', function (Request $request) {
-            $limits = [Limit::perMinute(5)->by('auth-ip:'.$request->ip())];
+            $limits = [Limit::perMinute(30)->by('auth-ip:'.$request->ip())];
 
             $email = strtolower(trim((string) $request->input('email', '')));
             if ($email !== '') {
