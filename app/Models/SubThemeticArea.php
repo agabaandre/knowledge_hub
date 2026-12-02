@@ -28,15 +28,14 @@ class SubThemeticArea extends Model
     }
 
     /**
-     * Empty / accidental Select2 first-option values fall back to the circle icon.
+     * Empty, accidental Select2 first-option, and brand/unknown names (which
+     * the solid font cannot draw) all fall back to the default icon.
      */
     public static function normalizeIcon(mixed $value): string
     {
-        $icon = trim((string) ($value ?? ''));
-        if (str_starts_with($icon, 'fa fa-')) {
-            $icon = substr($icon, 3);
-        }
-        if ($icon === '' || $icon === 'fa' || $icon === 'fa-ad') {
+        $icon = ThemeticArea::extractFaName((string) ($value ?? ''));
+
+        if ($icon === null || $icon === 'fa-ad' || ! \App\Support\FontAwesomeIcons::solidExists($icon)) {
             return self::DEFAULT_ICON;
         }
 

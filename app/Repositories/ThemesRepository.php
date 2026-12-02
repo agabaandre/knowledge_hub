@@ -311,21 +311,17 @@ class ThemesRepository
      */
     public function fontAwesomeIconOptions(): array
     {
+        // Solid family only: theme/subtheme cards render with class "fa"
+        // (solid font). Offering regular/brand names here is how broken
+        // glyphs like fa-accusoft ended up stored on country hubs.
         $base = public_path('assets/plugins/fontawesome-free/svgs');
-        $paths = [
-            $base.'/solid/*.svg',
-            $base.'/regular/*.svg',
-            $base.'/brands/*.svg',
-        ];
         $icons = [];
-        foreach ($paths as $pattern) {
-            foreach (glob($pattern) ?: [] as $file) {
-                $name = pathinfo($file, PATHINFO_FILENAME);
-                if ($name === '') {
-                    continue;
-                }
-                $icons['fa-'.$name] = true;
+        foreach (glob($base.'/solid/*.svg') ?: [] as $file) {
+            $name = pathinfo($file, PATHINFO_FILENAME);
+            if ($name === '') {
+                continue;
             }
+            $icons['fa-'.$name] = true;
         }
         if ($icons === []) {
             return ['fa-eye', 'fa-book', 'fa-folder', 'fa-file', 'fa-heart'];

@@ -31,16 +31,32 @@ class ThemeticArea extends Model
      */
     public static function normalizeIcon(mixed $value): string
     {
-        $icon = trim((string) ($value ?? ''));
-        // Strip a duplicated "fa " prefix if stored as "fa fa-pen".
-        if (str_starts_with($icon, 'fa fa-')) {
-            $icon = substr($icon, 3);
-        }
-        if ($icon === '' || $icon === 'fa' || $icon === 'fa-ad') {
+        $icon = self::extractFaName((string) ($value ?? ''));
+
+        // Only names the shipped solid font can draw; brand picks like
+        // fa-accusoft/fa-amilia rendered as missing-glyph boxes on the cards.
+        if ($icon === null || $icon === 'fa-ad' || ! \App\Support\FontAwesomeIcons::solidExists($icon)) {
             return self::DEFAULT_ICON;
         }
 
         return $icon;
+    }
+
+    /** Pull the fa-… token out of whatever was stored ("fa fa-pen", "fas fa-pen", "pen"). */
+    public static function extractFaName(string $value): ?string
+    {
+        foreach (preg_split('/\s+/', strtolower(trim($value)), -1, PREG_SPLIT_NO_EMPTY) ?: [] as $token) {
+            if (preg_match('/^fa-[a-z0-9][a-z0-9-]*$/', $token)) {
+                return $token;
+            }
+        }
+
+        $single = strtolower(trim($value));
+        if ($single !== '' && preg_match('/^[a-z0-9][a-z0-9-]*$/', $single)) {
+            return 'fa-'.$single;
+        }
+
+        return null;
     }
 
     public function getDescriptionAttribute($value)
