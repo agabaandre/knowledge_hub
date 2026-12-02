@@ -2836,4 +2836,26 @@ if (! function_exists('render_mail_view')) {
     }
 }
 
+if (! function_exists('read_privacy_policy_markdown')) {
+    /**
+     * Privacy policy markdown from disk: hub files disk first, then the legacy
+     * storage/app/public location older hubs wrote to. Never fetched over HTTP.
+     */
+    function read_privacy_policy_markdown(): string
+    {
+        $candidates = [
+            hub_storage_path('uploads/privacy/privacy_policy.md'),
+            storage_path('app/public/uploads/privacy/privacy_policy.md'),
+        ];
+
+        foreach ($candidates as $path) {
+            if (is_file($path) && is_readable($path)) {
+                return (string) file_get_contents($path);
+            }
+        }
+
+        return '';
+    }
+}
+
 ?>

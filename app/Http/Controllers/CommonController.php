@@ -17,7 +17,9 @@ class CommonController extends Controller
 
     public function privacy(Request $request){
 
-        $data['policy'] = file_get_contents(storage_link('uploads/privacy/privacy_policy.md'));
+        // Read from disk, never over HTTP against ourselves (storage_link gives
+        // a URL; the self-request had no User-Agent, tripped BotProtection and 500ed).
+        $data['policy'] = read_privacy_policy_markdown();
         return view('privacy.index',$data);
     }
 

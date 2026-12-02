@@ -92,6 +92,14 @@ final class PublicationAttachmentSecurity
     /**
      * @return list<string>
      */
+    public static function allowedExtensions(): array
+    {
+        return self::ALLOWED_EXTENSIONS;
+    }
+
+    /**
+     * @return list<string>
+     */
     public static function allowedExtensionsForJs(): array
     {
         return self::ALLOWED_EXTENSIONS;
