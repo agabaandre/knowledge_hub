@@ -1,4 +1,4 @@
-@if ((!get_cookie('CDC_Tour_Finished') && !get_cookie('CDC_Tour_Declined')) || !env('SITE_LIVE'))
+@if ((!get_cookie('CDC_Tour_Finished') && !get_cookie('CDC_Tour_Declined')) || !config('app.site_live'))
 <script src="{{ asset('assets')}}/webtour/webtour.min.js"></script>
 
 <style>
@@ -311,7 +311,13 @@ var tourStarted = false;
 // Function to end tour
 function endTour(action) {
     var dontShowAgain = document.getElementById('dontShowAgain')?.checked || false;
-    
+
+    // Remember the dismissal client-side too, so the tour stays away even if
+    // the cookie round-trip fails (the server cookie remains the authority).
+    if (dontShowAgain || action === 'declined' || action === 'finished') {
+        try { localStorage.setItem('CDC_Tour_Dismissed', '1'); } catch (e) {}
+    }
+
     if (wt && wt.isRunning) {
         wt.stop();
     }
@@ -353,11 +359,15 @@ function endTour(action) {
 
 // Show welcome modal after page load
 document.addEventListener('DOMContentLoaded', function() {
-    // Check if tour should be shown
-    var tourFinished = getCookie('CDC_Tour_Finished');
-    var tourDeclined = getCookie('CDC_Tour_Declined');
-    
-    if ((!tourFinished && !tourDeclined) || '{{ env("SITE_LIVE") }}' === 'false') {
+    // The tour cookies are httponly, so document.cookie cannot see them —
+    // the server injects their state instead. localStorage is a belt-and-
+    // braces copy in case a cookie ever fails to persist.
+    var serverSaysShow = {{ (!get_cookie('CDC_Tour_Finished') && !get_cookie('CDC_Tour_Declined')) ? 'true' : 'false' }};
+    var forceShow = {{ config('app.site_live') ? 'false' : 'true' }};
+    var locallyDismissed = false;
+    try { locallyDismissed = localStorage.getItem('CDC_Tour_Dismissed') === '1'; } catch (e) {}
+
+    if ((serverSaysShow && !locallyDismissed) || forceShow) {
         // Show modal after a short delay
         setTimeout(function() {
             var modal = document.getElementById('tourWelcomeModal');

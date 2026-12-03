@@ -138,7 +138,7 @@
         }
     </style>
 
-    @if ((!get_cookie('CDC_Tour_Finished') && !get_cookie('CDC_Tour_Declined')) || !env('SITE_LIVE'))
+    @if ((!get_cookie('CDC_Tour_Finished') && !get_cookie('CDC_Tour_Declined')) || !config('app.site_live'))
         @include('partials.tour.css')
     @endif
 @endsection
@@ -209,7 +209,7 @@
         <script src="{{ asset('js/home-events-infinite.js') }}?v={{ @filemtime(public_path('js/home-events-infinite.js')) }}"></script>
     @endif
 
-    @if ((!get_cookie('CDC_Tour_Finished') && !get_cookie('CDC_Tour_Declined')) || !env('SITE_LIVE'))
+    @if ((!get_cookie('CDC_Tour_Finished') && !get_cookie('CDC_Tour_Declined')) || !config('app.site_live'))
         @include('partials.tour.js')
     @endif
 

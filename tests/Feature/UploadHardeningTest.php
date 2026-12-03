@@ -46,6 +46,35 @@ class UploadHardeningTest extends TestCase
         $this->assertSame('pdf', SafeUpload::extension($file, SafeUpload::DOCUMENTS));
     }
 
+    public function test_real_jpeg_containing_incidental_short_php_tag_bytes_is_accepted(): void
+    {
+        // '<?=' appears by chance in compressed image data; that must not
+        // reject a genuine photo (Dec 2026 report: valid .jpg refused).
+        $im = imagecreatetruecolor(24, 24);
+        imagefilledrectangle($im, 0, 0, 23, 23, imagecolorallocate($im, 10, 120, 60));
+        ob_start();
+        imagejpeg($im);
+        $jpeg = (string) ob_get_clean();
+        imagedestroy($im);
+
+        $file = UploadedFile::fake()->createWithContent('photo.jpg', $jpeg.'<?= trailing-binary-noise');
+
+        $this->assertSame('jpg', SafeUpload::extension($file, SafeUpload::IMAGES));
+    }
+
+    public function test_image_with_full_php_open_tag_is_still_rejected(): void
+    {
+        $im = imagecreatetruecolor(24, 24);
+        ob_start();
+        imagejpeg($im);
+        $jpeg = (string) ob_get_clean();
+        imagedestroy($im);
+
+        $file = UploadedFile::fake()->createWithContent('photo.jpg', $jpeg.'<?php system("id");');
+
+        $this->assertFalse(SafeUpload::isAllowed($file, SafeUpload::IMAGES));
+    }
+
     public function test_xxe_docx_is_rejected_at_upload(): void
     {
         $zipPath = tempnam(sys_get_temp_dir(), 'up').'.docx';

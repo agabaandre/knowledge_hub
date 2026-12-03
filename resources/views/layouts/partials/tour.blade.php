@@ -1,5 +1,5 @@
 
-@if(!get_cookie('CDC_Tour_Finished') || !env('SITE_LIVE')):
+@if(!get_cookie('CDC_Tour_Finished') || !config('app.site_live')):
 
 <script src="{{ asset('assets/plugins/tour/tour.js')}}"></script>
 

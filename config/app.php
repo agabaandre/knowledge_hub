@@ -16,6 +16,14 @@ return [
     'name' => env('APP_NAME', 'Laravel'),
 
     /*
+    | Site tour dev bypass: false forces the welcome tour on every load.
+    | Defaults to live (true) so hubs without SITE_LIVE in .env respect the
+    | visitor's "don't show again" choice. env() is unreliable in views under
+    | config:cache, which is why the blades read this config key instead.
+    */
+    'site_live' => (bool) env('SITE_LIVE', true),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Environment
     |--------------------------------------------------------------------------

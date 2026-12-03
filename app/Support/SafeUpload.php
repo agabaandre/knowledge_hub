@@ -262,7 +262,22 @@ final class SafeUpload
             self::reject($field, 'Unable to process the uploaded file.', (string) $file->getClientOriginalName());
         }
 
-        $needles = ['<?php', '<?=', '<!--#exec', '<!--#include', '<!--#echo', '<!--#config'];
+        // The 3-byte '<?=' occurs by chance in compressed binary data (about
+        // once per few MB), so genuine JPEGs/PDFs were being rejected. Binary
+        // types keep the strong needles only; '<?=' applies to text-like
+        // content, where it is meaningful. Uploads can't execute anyway
+        // (content-derived extensions + no-exec rules on the files root).
+        $needles = ['<?php', '<!--#exec', '<!--#include', '<!--#echo', '<!--#config'];
+        $mime = strtolower((string) $file->getMimeType());
+        $isBinary = str_starts_with($mime, 'image/') || str_starts_with($mime, 'audio/')
+            || str_starts_with($mime, 'video/') || $mime === 'application/pdf'
+            || str_starts_with($mime, 'application/zip') || str_contains($mime, 'officedocument')
+            || str_contains($mime, 'opendocument') || str_contains($mime, 'ms-office')
+            || str_contains($mime, 'msword') || str_contains($mime, 'ms-excel')
+            || str_contains($mime, 'ms-powerpoint') || $mime === 'application/x-ole-storage';
+        if (! $isBinary) {
+            $needles[] = '<?=';
+        }
         $handle = fopen($path, 'rb');
         if ($handle === false) {
             self::reject($field, 'Unable to process the uploaded file.', (string) $file->getClientOriginalName());
