@@ -248,7 +248,7 @@
                         <div class="form-group">
                             <div class="d-flex align-items-center justify-content-between">
                                 <div class="flex-1">
-                                    <input id="subscribe" class="checkbox-custom" name="subscribe" type="checkbox">
+                                    <input id="subscribe" class="checkbox-custom" name="subscribe" type="checkbox" {{ old('subscribe') ? 'checked' : '' }}>
                                     <label for="subscribe" class="checkbox-custom-label">Sign me up for the
                                         Newsletter!</label>
                                 </div>

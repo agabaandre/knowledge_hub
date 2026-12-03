@@ -98,8 +98,13 @@ class RouteServiceProvider extends ServiceProvider
         RateLimiter::for('auth', function (Request $request) {
             $limits = [Limit::perMinute(30)->by('auth-ip:'.$request->ip())];
 
+            // The strict per-email limit protects EXISTING accounts (login,
+            // password reset). Registration keeps only the per-IP cap: a
+            // visitor correcting form errors shouldn't hit a 429 page that
+            // throws away everything they typed.
+            $isRegistration = $request->is('registration') || $request->is('api/register');
             $email = strtolower(trim((string) $request->input('email', '')));
-            if ($email !== '') {
+            if ($email !== '' && ! $isRegistration) {
                 $limits[] = Limit::perMinute(5)->by('auth-email:'.sha1($email));
             }
 

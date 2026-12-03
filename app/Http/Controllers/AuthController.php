@@ -44,23 +44,41 @@ class AuthController extends Controller
             //'g-recaptcha-response.captcha' => 'Captcha verification failed, please try again.',
         ]);
 
+        // Every failure path must flash the submitted values back (passwords
+        // excepted) so the visitor never retypes the whole form.
+        $keepInput = $request->except(['password', 'password_confirmation']);
+
         if (\App\Models\BannedEmail::isBanned($request->input('email'))) {
-            return back()->with([
+            return back()->withInput($keepInput)->with([
                 'alert_class' => 'danger',
                 'alert' => 'This email address cannot be used to register.',
             ]);
         }
 
-        $saved = $this->usersRepo->save($request);
-        if ($saved) {
-            \App\Support\AuthEventLogger::trackAccountCreation($request, $saved);
+        try {
+            $saved = $this->usersRepo->save($request);
+        } catch (\Throwable $e) {
+            \Log::error('Registration failed', ['email' => (string) $request->input('email'), 'error' => $e->getMessage()]);
+
+            return back()->withInput($keepInput)->with([
+                'alert_class' => 'danger',
+                'alert' => 'Registration could not be completed. Please try again — your details below have been kept.',
+            ]);
         }
 
-        $message = ($saved)?'Registration successful! Your account has been activated. You can now login.':'Request failed try again';
-        $data['alert_class'] = ($saved)?'success':'danger';
-        $data['alert']       = $message;
+        if ($saved) {
+            \App\Support\AuthEventLogger::trackAccountCreation($request, $saved);
 
-        return back()->with($data);
+            return back()->with([
+                'alert_class' => 'success',
+                'alert' => 'Registration successful! Your account has been activated. You can now login.',
+            ]);
+        }
+
+        return back()->withInput($keepInput)->with([
+            'alert_class' => 'danger',
+            'alert' => 'Request failed try again',
+        ]);
     }
 
     public function verifyAccount($token)
