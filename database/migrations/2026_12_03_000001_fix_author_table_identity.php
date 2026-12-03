@@ -18,8 +18,9 @@ return new class extends Migration
             return;
         }
 
+        // MySQL 8 serves information_schema column names in uppercase; alias them.
         $column = DB::selectOne(
-            "SELECT extra, column_key FROM information_schema.columns
+            "SELECT EXTRA AS extra, COLUMN_KEY AS column_key FROM information_schema.columns
              WHERE table_schema = DATABASE() AND table_name = 'author' AND column_name = 'id'"
         );
         if (! $column || str_contains(strtolower((string) $column->extra), 'auto_increment')) {
