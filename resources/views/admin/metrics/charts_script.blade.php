@@ -193,6 +193,9 @@ window.__adminDashboardI18n = @json(trans('admin_dashboard'));
         if (!summary) return;
         var map = {
             kpiTotalVisits: summary.total_visits,
+            kpiUniqueVisitors: summary.unique_visitors,
+            kpiAvgSession: (summary.avg_session_minutes != null) ? summary.avg_session_minutes + ' min' : '—',
+            kpiBotVisits: summary.bot_visits,
             kpiTotalSignups: summary.total_signups,
             kpiVisitCountries: summary.countries_with_visits,
             kpiSignupCountries: summary.countries_with_signups

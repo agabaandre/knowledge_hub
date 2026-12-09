@@ -23,16 +23,24 @@ class AccessLogJob implements ShouldQueue
     /** @var int|string|null Authenticated user id when the hit was logged (queue workers have no session). */
     private $userId;
 
+    /** @var string|null Browser user agent (bots are flagged, not dropped). */
+    private $userAgent;
+
+    /** @var string|null Session visit key; repeat hits update last_activity_at on this row. */
+    private $visitKey;
+
     /**
      * Create a new job instance.
      *
      * @param  array|\Illuminate\Http\Request  $request
      */
-    public function __construct($ip, $request, $userId = null)
+    public function __construct($ip, $request, $userId = null, $userAgent = null, $visitKey = null)
     {
         $this->ip_address = $ip;
         $this->request = $request;
         $this->userId = $userId;
+        $this->userAgent = $userAgent;
+        $this->visitKey = $visitKey;
     }
 
     /**
@@ -43,8 +51,9 @@ class AccessLogJob implements ShouldQueue
     public function handle()
     {
         try{
-            // Skip logging for private/local IPs or known bots
-            if ($this->isPrivateIp($this->ip_address) || $this->isBot()) {
+            // Skip private/local IPs. Bots are LOGGED but flagged, so the
+            // dashboard can exclude them without losing the audit trail.
+            if ($this->isPrivateIp($this->ip_address)) {
                 return;
             }
 
@@ -99,12 +108,23 @@ class AccessLogJob implements ShouldQueue
             $locationLog = new AccessLog();
             $locationLog->ip_address = $this->ip_address;
             $locationLog->country    = $country ?: 'UNKNOWN';
-            $locationLog->city       = $city ?: null;
-            $locationLog->lat        = $lat ?: null;
-            $locationLog->long       = $long ?: null;
+            $locationLog->city       = $city ?: '';
+            $locationLog->lat        = $lat ?: '';
+            $locationLog->long       = $long ?: '';
             $locationLog->publication_id = $publicationId;
             $uid = $this->userId ?? optional(current_user())->id;
             $locationLog->user_id = $uid !== null && $uid !== '' ? (string) $uid : null;
+
+            $ua = $this->userAgent;
+            if ($ua === null && $this->request instanceof \Illuminate\Http\Request) {
+                $ua = (string) $this->request->header('User-Agent');
+            }
+            if (\Illuminate\Support\Facades\Schema::hasColumn('access_logs', 'is_bot')) {
+                $locationLog->user_agent = $ua !== null ? mb_substr((string) $ua, 0, 500) : null;
+                $locationLog->is_bot = \App\Support\BotDetector::isBot($ua ?? ($this->legacyUa() ?: null));
+                $locationLog->session_key = $this->visitKey;
+                $locationLog->last_activity_at = now();
+            }
 
             // Best-effort save without crashing
             try {
@@ -135,21 +155,20 @@ class AccessLogJob implements ShouldQueue
         return $private;
     }
 
-    private function isBot(): bool
+    /** Old queued payloads sometimes carried the UA inside the request array. */
+    private function legacyUa(): string
     {
         try {
-            $ua = '';
             if ($this->request instanceof \Illuminate\Http\Request) {
-                $ua = (string) $this->request->header('User-Agent');
-            } elseif (is_array($this->request)) {
-                $ua = (string) ($this->request['HTTP_USER_AGENT'] ?? '');
+                return (string) $this->request->header('User-Agent');
             }
-            $ua = strtolower($ua);
-            if ($ua === '') return false;
-            $bots = ['bot', 'spider', 'crawl', 'slurp', 'bingpreview', 'facebookexternalhit', 'curl'];
-            foreach ($bots as $b) { if (strpos($ua, $b) !== false) return true; }
-            return false;
-        } catch (\Throwable $e) { return false; }
+            if (is_array($this->request)) {
+                return (string) ($this->request['HTTP_USER_AGENT'] ?? '');
+            }
+        } catch (\Throwable $e) {
+        }
+
+        return '';
     }
 
 }

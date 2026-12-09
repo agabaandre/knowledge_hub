@@ -43,9 +43,20 @@ class MetricsRepository
         });
     }
 
-    public function country_access($from = null, $to = null, $country = null)
+    /** Dashboard metrics count humans; flagged bot rows are excluded. */
+    protected function humanVisits()
     {
         $query = AccessLog::query();
+        if (\Illuminate\Support\Facades\Schema::hasColumn('access_logs', 'is_bot')) {
+            $query->where('is_bot', false);
+        }
+
+        return $query;
+    }
+
+    public function country_access($from = null, $to = null, $country = null)
+    {
+        $query = $this->humanVisits();
         if ($from) {
             $query->whereDate('created_at', '>=', $from);
         }
@@ -112,7 +123,7 @@ class MetricsRepository
 
     public function visits_over_time($from = null, $to = null, $country = null)
     {
-        $query = AccessLog::query();
+        $query = $this->humanVisits();
         if ($from) {
             $query->whereDate('created_at', '>=', $from);
         }
@@ -157,6 +168,50 @@ class MetricsRepository
                 'from' => $from,
                 'to' => $to,
             ],
+        ];
+    }
+
+    /**
+     * Audience quality for the period: unique visitors (distinct IPs, one per
+     * person however often they return in a day), average engaged time on
+     * site (sessions with at least one later activity ping), and how much
+     * flagged bot traffic was excluded from the other numbers.
+     *
+     * @return array{unique_visitors: int, avg_session_minutes: float|null, bot_visits: int}
+     */
+    public function engagement($from = null, $to = null, $country = null): array
+    {
+        $base = AccessLog::query();
+        if ($from) {
+            $base->whereDate('created_at', '>=', $from);
+        }
+        if ($to) {
+            $base->whereDate('created_at', '<=', $to);
+        }
+        if ($country) {
+            $base->where('country', strtoupper($country));
+        }
+
+        $hasFlags = \Illuminate\Support\Facades\Schema::hasColumn('access_logs', 'is_bot');
+        $human = (clone $base);
+        if ($hasFlags) {
+            $human->where('is_bot', false);
+        }
+
+        $avgMinutes = null;
+        if (\Illuminate\Support\Facades\Schema::hasColumn('access_logs', 'last_activity_at')) {
+            $seconds = (clone $human)
+                ->whereNotNull('last_activity_at')
+                ->whereColumn('last_activity_at', '>', 'created_at')
+                ->selectRaw('AVG(TIMESTAMPDIFF(SECOND, created_at, last_activity_at)) as avg_s')
+                ->value('avg_s');
+            $avgMinutes = $seconds !== null ? round(((float) $seconds) / 60, 1) : null;
+        }
+
+        return [
+            'unique_visitors' => (int) (clone $human)->distinct()->count('ip_address'),
+            'avg_session_minutes' => $avgMinutes,
+            'bot_visits' => $hasFlags ? (int) (clone $base)->where('is_bot', true)->count() : 0,
         ];
     }
 

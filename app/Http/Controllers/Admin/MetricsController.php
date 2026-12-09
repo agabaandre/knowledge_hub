@@ -80,17 +80,17 @@ class MetricsController extends Controller
         });
     }
 
-    private function summaryTotals(array $chartData): array
+    private function summaryTotals(array $chartData, $from = null, $to = null, $country = null): array
     {
         $visits = $chartData['visits_over_time']['values'] ?? [];
         $signups = $chartData['signups_over_time']['values'] ?? [];
 
-        return [
+        return array_merge([
             'total_visits' => array_sum($visits),
             'total_signups' => array_sum($signups),
             'countries_with_visits' => count($chartData['visits_by_country']['values'] ?? []),
             'countries_with_signups' => count($chartData['signups_by_country']['values'] ?? []),
-        ];
+        ], $this->metricsRepository->engagement($from, $to, $country));
     }
 
     public function index(Request $request)
@@ -110,7 +110,7 @@ class MetricsController extends Controller
                     'country' => $country,
                 ], $mapContext))->render(),
                 'chart_data' => $chart_data,
-                'summary' => $this->summaryTotals($chart_data),
+                'summary' => $this->summaryTotals($chart_data, $from, $to, $country),
                 'visit_countries' => $this->metricsRepository->listVisitCountries($from, $to),
                 'filters' => [
                     'from' => $from,
@@ -126,7 +126,7 @@ class MetricsController extends Controller
 
         return view('admin.metrics.index', array_merge([
             'chart_data' => $chart_data,
-            'summary' => $this->summaryTotals($chart_data),
+            'summary' => $this->summaryTotals($chart_data, $from, $to, $country),
         ], $mapContext));
     }
 

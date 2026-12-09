@@ -48,6 +48,9 @@ return [
     'all_time' => 'All time',
     'all_countries' => 'All Countries',
 
+    'unique_visitors' => 'Unique visitors (period)',
+    'avg_time_on_site' => 'Avg. time on site',
+    'bot_visits_excluded' => 'Bot visits (excluded)',
     'visits_period' => 'Visits (period)',
     'signups_period' => 'Signups (period)',
     'countries_visits' => 'Countries (visits)',

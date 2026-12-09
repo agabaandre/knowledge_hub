@@ -213,6 +213,9 @@
                 <div class="metrics-kpi"><div class="metrics-kpi__value" id="kpiTotalSignups" style="color:{{ $red }}">—</div><div class="metrics-kpi__label">{{ __('admin_dashboard.signups_period') }}</div></div>
                 <div class="metrics-kpi"><div class="metrics-kpi__value" id="kpiVisitCountries">—</div><div class="metrics-kpi__label">{{ __('admin_dashboard.countries_visits') }}</div></div>
                 <div class="metrics-kpi"><div class="metrics-kpi__value" id="kpiSignupCountries" style="color:{{ $red }}">—</div><div class="metrics-kpi__label">{{ __('admin_dashboard.countries_signups') }}</div></div>
+                <div class="metrics-kpi"><div class="metrics-kpi__value" id="kpiUniqueVisitors">—</div><div class="metrics-kpi__label">{{ __('admin_dashboard.unique_visitors') }}</div></div>
+                <div class="metrics-kpi"><div class="metrics-kpi__value" id="kpiAvgSession">—</div><div class="metrics-kpi__label">{{ __('admin_dashboard.avg_time_on_site') }}</div></div>
+                <div class="metrics-kpi"><div class="metrics-kpi__value" id="kpiBotVisits" style="color:#9ca3af">—</div><div class="metrics-kpi__label">{{ __('admin_dashboard.bot_visits_excluded') }}</div></div>
             </div>
 
             <div class="row metrics-live-row">
