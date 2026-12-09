@@ -42,6 +42,8 @@ class GeolocateUnknownAccessLogs extends Command
 
     private ?string $reuseCursor = '';
 
+    private string $apiCursor = '';
+
     public function handle(): int
     {
         // One resolver per hub at a time: the scheduler, a manual run and a
@@ -149,18 +151,26 @@ class GeolocateUnknownAccessLogs extends Command
                 return;
             }
 
+            // Cursor pagination: never rescan resolved ranges for the next batch.
             $ips = DB::table('access_logs')
                 ->where('country', 'UNKNOWN')
+                ->when($this->apiCursor !== '', fn ($q) => $q->where('ip_address', '>', $this->apiCursor))
                 ->distinct()
                 ->orderBy('ip_address')
                 ->limit(self::BATCH)
                 ->pluck('ip_address')
                 ->all();
+            if ($ips === [] && $this->apiCursor !== '') {
+                $this->apiCursor = ''; // wrap once for rows that appeared behind the cursor
+
+                return;
+            }
             if ($ips === []) {
                 $this->finishApiPhase($loop, $timer, 'no UNKNOWN IPs left');
 
                 return;
             }
+            $this->apiCursor = (string) end($ips);
 
             $inFlight = true;
             $browser->post(
