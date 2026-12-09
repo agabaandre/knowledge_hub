@@ -626,6 +626,17 @@ function send_email($request){
     $email = $request->email ?? $request->to ?? null;
     $body = $request->body ?? '';
 
+    // Users may be subscribed to several KHub sites that all send through the
+    // same notifications server; the subject must say which site this is from.
+    try {
+        $siteName = trim((string) (settings()->site_name ?? ''));
+        if ($siteName !== '' && stripos($subject, $siteName) === false) {
+            $subject = '['.$siteName.'] '.$subject;
+        }
+    } catch (\Throwable $e) {
+        // Settings unavailable (e.g. install context): send with the plain subject.
+    }
+
     if (!$email) {
         \Log::error('send_email called without email address', ['request' => (array)$request]);
         return array('success'=>false,'message'=>"Email address is required.");

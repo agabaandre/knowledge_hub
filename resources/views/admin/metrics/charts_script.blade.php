@@ -203,7 +203,9 @@ window.__adminDashboardI18n = @json(trans('admin_dashboard'));
         Object.keys(map).forEach(function(id) {
             var el = document.getElementById(id);
             if (el && map[id] !== undefined && map[id] !== null) {
-                el.textContent = Number(map[id]).toLocaleString();
+                el.textContent = (typeof map[id] === 'number' && isFinite(map[id]))
+                    ? map[id].toLocaleString()
+                    : String(map[id]);
             }
         });
     }

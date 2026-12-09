@@ -13,7 +13,16 @@ use App\Models\User;
 class SendMailJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
-    
+
+    /**
+     * The shared Africa CDC Email Server allows 60 requests/min on
+     * /integrations/send; several hubs send through it, so each hub
+     * paces itself well below that.
+     */
+    private const SENDS_PER_MINUTE = 25;
+
+    private const LIMITER_KEY = 'mail-http-send-pace';
+
     /**
      * Create a new job instance.
      *
@@ -29,12 +38,37 @@ class SendMailJob implements ShouldQueue
     }
 
     /**
+     * Mail jobs released by the pacer must survive many attempts; retry
+     * on a time budget instead of an attempt count.
+     *
+     * @return \DateTimeInterface
+     */
+    public function retryUntil()
+    {
+        return now()->addHours(6);
+    }
+
+    /**
      * Execute the job.
      *
      * @return void
      */
     public function handle()
     {
+        // Pace sends so the shared mail server's rate limit is never hit.
+        // Cache may be unwritable for some CLI users; pacing is then skipped
+        // and the 429 handler below still protects us.
+        try {
+            if (\Illuminate\Support\Facades\RateLimiter::tooManyAttempts(self::LIMITER_KEY, self::SENDS_PER_MINUTE)) {
+                $this->release(\Illuminate\Support\Facades\RateLimiter::availableIn(self::LIMITER_KEY) + random_int(1, 15));
+
+                return;
+            }
+            \Illuminate\Support\Facades\RateLimiter::hit(self::LIMITER_KEY, 60);
+        } catch (\Throwable $e) {
+            \Log::warning('SendMailJob: rate limiter unavailable, sending unpaced: '.$e->getMessage());
+        }
+
         // Long-lived queue workers keep the config from their boot; re-apply
         // the admin-configured mail driver and credentials for every send.
         try {
@@ -55,6 +89,12 @@ class SendMailJob implements ShouldQueue
 
         if (is_array($result) && isset($result['success']) && $result['success'] === false) {
             $message = $result['message'] ?? 'Email sending failed';
+            if (str_contains($message, '429') || stripos($message, 'Too Many') !== false) {
+                \Log::warning('SendMailJob: mail server rate limit hit, retrying later', ['to' => $to]);
+                $this->release(90 + random_int(0, 60));
+
+                return;
+            }
             \Log::error('SendMailJob: send_email failed', ['to' => $to, 'message' => $message]);
             throw new \RuntimeException($message);
         }
