@@ -48,31 +48,29 @@ class AccessLogJob implements ShouldQueue
                 return;
             }
 
-            $geoData = null;
-            $apiUrl = "http://ipinfo.io/{$this->ip_address}/json";
-            $context = stream_context_create([
-                'http' => [
-                    'timeout' => 2.5,
-                    'ignore_errors' => true,
-                ]
-            ]);
+            // Never call a geo API inline: a blocking lookup per visit stalls
+            // the queue worker. Known IPs reuse their last location via one
+            // indexed query; new IPs are stored as UNKNOWN and resolved in
+            // batches by the async (ReactPHP) access-logs:geolocate-unknown
+            // command the scheduler runs.
+            $country = 'UNKNOWN';
+            $city = '';
+            $lat = '';
+            $long = '';
             try {
-                $response = @file_get_contents($apiUrl, false, $context);
-                if ($response) {
-                    $geoData  = json_decode($response);
+                $known = \Illuminate\Support\Facades\DB::table('access_logs')
+                    ->where('ip_address', $this->ip_address)
+                    ->whereNotIn('country', ['UNKNOWN', 'UNRESOLVED', ''])
+                    ->orderByDesc('id')
+                    ->first(['country', 'city', 'lat', 'long']);
+                if ($known) {
+                    $country = (string) $known->country;
+                    $city = (string) ($known->city ?? '');
+                    $lat = (string) ($known->lat ?? '');
+                    $long = (string) ($known->long ?? '');
                 }
             } catch (\Throwable $e) {
-                // Non-fatal, fall back to minimal data
-                Log::debug('Geo lookup failed', ['ip' => $this->ip_address, 'error' => $e->getMessage()]);
-            }
-
-            $country = strtoupper(@$geoData->country ?: '');
-            $city    = @$geoData->city ?: '';
-            $loc     = @$geoData->loc ?: '';
-            $lat     = '';
-            $long    = '';
-            if (!empty($loc) && strpos($loc, ',') !== false) {
-                [$lat, $long] = explode(',', $loc, 2);
+                Log::debug('Geo reuse lookup failed', ['ip' => $this->ip_address, 'error' => $e->getMessage()]);
             }
 
             // Infer resource info from request

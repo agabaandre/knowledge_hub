@@ -24,6 +24,14 @@ class Kernel extends ConsoleKernel
             ->withoutOverlapping()
             ->runInBackground();
 
+        // Visit logging stores new IPs as country UNKNOWN (no inline geo API
+        // call); this async ReactPHP resolver decodes them in batches. It also
+        // holds a cache lock, so it skips itself while a manual run is active.
+        $schedule->command('access-logs:geolocate-unknown --limit-ips=1500')
+            ->everyTenMinutes()
+            ->withoutOverlapping()
+            ->runInBackground();
+
         $schedule->command('learning:fetch-courses')->hourly();
         $schedule->command('telescope:prune --hours=4')->daily();
         // Purge publications rejected for 90+ days without appeal

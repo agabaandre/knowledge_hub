@@ -44,6 +44,24 @@ class GeolocateUnknownAccessLogs extends Command
 
     public function handle(): int
     {
+        // One resolver per hub at a time: the scheduler, a manual run and a
+        // long backfill must never stack API consumers on the shared rate limit.
+        $lock = \Illuminate\Support\Facades\Cache::lock('geolocate-unknown-run', 3 * 3600);
+        if (! $lock->get()) {
+            $this->info('Another geolocation run is active; skipping.');
+
+            return self::SUCCESS;
+        }
+
+        try {
+            return $this->runBackfill();
+        } finally {
+            $lock->release();
+        }
+    }
+
+    protected function runBackfill(): int
+    {
         $start = DB::table('access_logs')->where('country', 'UNKNOWN')->count();
         $this->info("UNKNOWN rows at start: {$start}");
         if ($start === 0) {
