@@ -55,6 +55,12 @@ class MetricsRepository
         if ($country) {
             $query->where('country', strtoupper($country));
         }
+
+        // Headline total counts EVERY visit; rows without usable geo data
+        // (country UNKNOWN/empty — e.g. the Aug–Dec 2026 queue recovery) are
+        // absent from the per-country map but must not vanish from the total.
+        $totalVisits = (int) (clone $query)->count();
+
         $records = $query->groupBy('country')
             ->select('country', DB::raw('count(id) as count'))
             ->orderByDesc('count')
@@ -95,6 +101,8 @@ class MetricsRepository
             ], $rows),
             'chartType' => 'map',
             'renderAsChart' => false,
+            'total_visits' => $totalVisits,
+            'unattributed_visits' => max(0, $totalVisits - (int) array_sum(array_column($rows, 'value'))),
             'period' => [
                 'from' => $from,
                 'to' => $to,

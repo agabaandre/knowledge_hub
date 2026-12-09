@@ -390,7 +390,9 @@ window.__adminDashboardI18n = @json(trans('admin_dashboard'));
         var grid = document.getElementById('adminVisitsMapStats');
         if (!grid) return;
         if (!data || !data.values || !data.values.length) { grid.innerHTML = ''; return; }
-        var total = data.values.reduce(function (a, b) { return a + b; }, 0);
+        // Headline = ALL visits (server-counted); map values exclude rows without geo data.
+        var mappedTotal = data.values.reduce(function (a, b) { return a + b; }, 0);
+        var total = (data.total_visits != null) ? Number(data.total_visits) : mappedTotal;
         var maxIdx = 0;
         data.values.forEach(function (v, i) { if (v > data.values[maxIdx]) maxIdx = i; });
         var topName = (data.labels && data.labels[maxIdx]) ? data.labels[maxIdx] : '—';
@@ -422,8 +424,12 @@ window.__adminDashboardI18n = @json(trans('admin_dashboard'));
             return;
         }
         updateVisitsMapStats(data);
-        var total = data.values.reduce(function (a, b) { return a + b; }, 0);
-        updateAdminScopeSummary('<strong>' + t('worldwide_portal_traffic') + '</strong><span class="admin-map-scope-summary__value">' + t('visits_count_label', { count: total.toLocaleString() }) + '</span><span class="admin-map-scope-summary__meta">' + t('countries_with_activity', { count: mapData.length }) + '</span>');
+        var mappedSum = data.values.reduce(function (a, b) { return a + b; }, 0);
+        var total = (data.total_visits != null) ? Number(data.total_visits) : mappedSum;
+        var unattributed = (data.unattributed_visits != null) ? Number(data.unattributed_visits) : Math.max(0, total - mappedSum);
+        var meta = t('countries_with_activity', { count: mapData.length })
+            + (unattributed > 0 ? ' · ' + unattributed.toLocaleString() + ' visits without location data' : '');
+        updateAdminScopeSummary('<strong>' + t('worldwide_portal_traffic') + '</strong><span class="admin-map-scope-summary__value">' + t('visits_count_label', { count: total.toLocaleString() }) + '</span><span class="admin-map-scope-summary__meta">' + meta + '</span>');
         var values = mapData.map(function (point) { return point.value; });
         var min = Math.min.apply(null, values);
         var max = Math.max.apply(null, values);
