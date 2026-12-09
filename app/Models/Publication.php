@@ -31,7 +31,7 @@ class Publication extends Model
             'tags.tag:id,tag_text',
             'author:id,name',
             'countries:id,name',
-            'data_category:id,name',
+            'data_category:id,category_name',
         ]);
 
         $dateCreated = $this->date_created ?? $this->created_at;
