@@ -15,7 +15,15 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule)
     {
-        
+        // Drain the default queue from the scheduler so a dead daemon cannot
+        // silently stop job processing again (Aug–Dec 2026: 1.25M access-log
+        // and search-index jobs piled up unnoticed). Exits when empty or
+        // after 50s; the mutex prevents overlapping runs.
+        $schedule->command('queue:work --queue=default --stop-when-empty --tries=3 --timeout=60 --max-jobs=500 --max-time=50')
+            ->everyMinute()
+            ->withoutOverlapping()
+            ->runInBackground();
+
         $schedule->command('learning:fetch-courses')->hourly();
         $schedule->command('telescope:prune --hours=4')->daily();
         // Purge publications rejected for 90+ days without appeal
