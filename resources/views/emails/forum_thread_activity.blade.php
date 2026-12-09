@@ -2,7 +2,7 @@
 
 @section('content')
 <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
-    <p>Hello @if(!empty($recipientName)){{ $recipientName }}@else colleague@endif,</p>
+    <p>Hello @if(!empty($recipientName)){{ $recipientName }},@else colleague,@endif</p>
 
     <div style="margin: 16px 0;">
         {!! $leadHtml !!}
