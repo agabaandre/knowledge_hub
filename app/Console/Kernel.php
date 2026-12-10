@@ -27,7 +27,10 @@ class Kernel extends ConsoleKernel
         // Visit logging stores new IPs as country UNKNOWN (no inline geo API
         // call); this async ReactPHP resolver decodes them in batches. It also
         // holds a cache lock, so it skips itself while a manual run is active.
-        $schedule->command('access-logs:geolocate-unknown --limit-ips=1500')
+        // All hubs share one public IP against ip-api.com's 15 req/min cap and
+        // their schedulers fire at the same minute marks, so each hub paces to
+        // ~2.4 batches/min: five concurrent runs stay under the shared limit.
+        $schedule->command('access-logs:geolocate-unknown --limit-ips=1200 --api-interval=25')
             ->everyTenMinutes()
             ->withoutOverlapping()
             ->runInBackground();
