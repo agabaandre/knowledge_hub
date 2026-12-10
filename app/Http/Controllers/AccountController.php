@@ -41,7 +41,7 @@ class AccountController extends Controller
     public function verifyAccount(Request $request){
 
         $verified = $this->usersRepo->verify_account($request);
-        $message  = ($verified)?'Account verified and activated successfully! You can now login.':'Verification failed. Invalid or expired token. Please try again.';
+        $message  = ($verified)?'Account verified and activated successfully! You can now login.':'Verification failed: this link is invalid or has expired. Use "Resend link" below to get a new one.';
         $alert_class  = ($verified)?'success':'danger';
 
         return redirect()->route('login')->with(['alert'=>$message,'alert_class'=>$alert_class]);

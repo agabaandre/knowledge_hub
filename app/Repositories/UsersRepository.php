@@ -30,7 +30,12 @@ class UsersRepository {
         return Str::title(Str::lower(trim($str)));
     }
 
+    /** How long an emailed verification link stays valid. */
+    public const VERIFICATION_LINK_TTL_HOURS = 24;
+
     public function save(Request $request,$is_social=false){
+
+        $verification_token = null;
 
         $user = ($is_social)?User::where('email',$request->email)->first():(($request->id)?User::find($request->id):new User());
 
@@ -117,11 +122,12 @@ class UsersRepository {
                 $user->password = Hash::make($request->password);
             }
 
-            // Auto-verify and activate regular registrations
-            $user->verification_token = null;
-            $user->is_verified = 1;
-            $user->status = 1;
-            $user->email_verified_at = Carbon::now();
+            // New accounts verify by emailed link when mail can be delivered;
+            // auto-verify only when no working mail channel exists. Profile
+            // edits never touch verification state.
+            if (! $user->exists) {
+                $verification_token = $this->applyNewAccountVerification($user);
+            }
         }
         else{
 
@@ -138,13 +144,11 @@ class UsersRepository {
             $user->social_provider    = $request->social_provider;
             $user->is_photo_external  = false;
             
-            // Auto-verify and activate social logins
-            if (!$user->email_verified_at) {
-                $user->email_verified_at = Carbon::now();
+            // Social signups verify by emailed link too, exactly like the form;
+            // auto-verify only when no working mail channel exists.
+            if (! $user->exists) {
+                $verification_token = $this->applyNewAccountVerification($user);
             }
-            $user->is_verified = 1;
-            $user->status = 1;
-            $user->verification_token = null;
 
             if($request->photo){
                 $user->photo = $request->photo;
@@ -214,8 +218,13 @@ class UsersRepository {
             }
         }
 
-        // Email verification is no longer needed since we auto-verify
-        // Removed: if(!$is_social) $this->send_email($request, $token);
+        if ($verification_token && $user) {
+            try {
+                $this->send_email($request, $verification_token);
+            } catch (\Throwable $e) {
+                \Log::error('Verification email dispatch failed', ['email' => $user->email, 'error' => $e->getMessage()]);
+            }
+        }
 
         if($request->preferences){
 
@@ -249,6 +258,60 @@ class UsersRepository {
         }
         
         return $user;
+    }
+
+    /**
+     * Set verification state for a brand-new account. Returns the token to
+     * email, or null when mail cannot be delivered and the account was
+     * auto-verified instead.
+     */
+    private function applyNewAccountVerification(User $user): ?string
+    {
+        $user->status = 1;
+
+        if (\App\Support\EmailDeliverability::canSendEmail()) {
+            $token = Str::random(64);
+            $user->verification_token = $token;
+            $user->is_verified = 0;
+            $user->email_verified_at = null;
+            if (\Illuminate\Support\Facades\Schema::hasColumn('users', 'verification_sent_at')) {
+                $user->verification_sent_at = Carbon::now();
+            }
+
+            return $token;
+        }
+
+        $user->verification_token = null;
+        $user->is_verified = 1;
+        $user->email_verified_at = Carbon::now();
+
+        return null;
+    }
+
+    /**
+     * Rotate the verification token for an unverified account and email a
+     * fresh link. Returns true when a link was (re)sent.
+     */
+    public function resend_verification(string $email): bool
+    {
+        $user = User::where('email', $email)->first();
+
+        if (! $user || $user->is_verified || ! \App\Support\EmailDeliverability::canSendEmail()) {
+            return false;
+        }
+
+        $token = Str::random(64);
+        $user->verification_token = $token;
+        if (\Illuminate\Support\Facades\Schema::hasColumn('users', 'verification_sent_at')) {
+            $user->verification_sent_at = Carbon::now();
+        }
+        $user->save();
+
+        $request = new Request();
+        $request->merge(['email' => $user->email]);
+        $this->send_email($request, $token);
+
+        return true;
     }
 
     public function send_email($request, $token){
@@ -300,18 +363,24 @@ class UsersRepository {
     }
 
     public function verify_account($request){
-        
+
         $user = $this->user_by_token($request->t);
 
-        if($user):
-            $user->is_verified = 1;
-            $user->status = 1; // Activate the account
-            $user->verification_token = null; // Clear the token
-            $user->email_verified_at = Carbon::now();
-            return $user->update();
-        else:
+        if(!$user)
             return null;
-        endif;
+
+        // Links expire after the standard window; the login page offers a resend.
+        if (\Illuminate\Support\Facades\Schema::hasColumn('users', 'verification_sent_at')
+            && $user->verification_sent_at
+            && Carbon::parse($user->verification_sent_at)->addHours(self::VERIFICATION_LINK_TTL_HOURS)->isPast()) {
+            return null;
+        }
+
+        $user->is_verified = 1;
+        $user->status = 1; // Activate the account
+        $user->verification_token = null; // Clear the token
+        $user->email_verified_at = Carbon::now();
+        return $user->update();
     }
 
     public function update_profile(Request $request){

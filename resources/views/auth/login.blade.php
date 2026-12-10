@@ -367,6 +367,15 @@
                     </button>
                 </form>
 
+                <form method="POST" action="{{ route('verification.resend') }}" id="resendVerificationForm" class="mt-2 text-center">
+                    @csrf
+                    <input type="hidden" name="email" id="resendVerificationEmail" value="">
+                    <button type="submit" class="btn btn-link p-0 forgot-password-link" style="font-size:0.9rem;"
+                            onclick="var e=document.getElementById('email')||document.querySelector('#loginForm [name=email], form [name=email]'); document.getElementById('resendVerificationEmail').value = e ? e.value : ''; if(!document.getElementById('resendVerificationEmail').value){ alert('{{ ui_t('general.enter_email_first', 'Enter your email address in the form above first.') }}'); return false; }">
+                        {{ ui_t('general.resend_verification', "Didn't get a verification email? Resend link") }}
+                    </button>
+                </form>
+
                 @php
                     use App\Support\SsoConfig;
 

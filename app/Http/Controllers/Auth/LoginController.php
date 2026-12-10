@@ -170,7 +170,7 @@ class LoginController extends Controller
         $user = User::where('email', $credentials['email'])->first();
         if ($user && !$user->is_verified) {
             throw ValidationException::withMessages([
-                'email' => 'User is not verified',
+                'email' => 'Your email address is not verified. Please click the verification link we emailed you, or use "Resend link" below to get a new one.',
             ]);
         }
 

@@ -185,6 +185,7 @@ endif;
 
 
 Route::post('/registration', [AuthController::class, 'register'])->middleware('throttle:auth')->name('registration');
+Route::post('/verification/resend', [AuthController::class, 'resendVerification'])->middleware('throttle:5,10')->name('verification.resend');
 Route::get('/privacy', [CommonController::class, 'privacy'])->name('privacy');
 Route::get('/user_manual', [CommonController::class, 'userManual'])->name('user_manual');
 Route::get('/user-guide', [CommonController::class, 'userManual']);

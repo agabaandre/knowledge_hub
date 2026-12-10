@@ -71,7 +71,9 @@ class AuthController extends Controller
 
             return back()->with([
                 'alert_class' => 'success',
-                'alert' => 'Registration successful! Your account has been activated. You can now login.',
+                'alert' => $saved->is_verified
+                    ? 'Registration successful! Your account has been activated. You can now login.'
+                    : 'Registration successful! We have sent a verification link to your email — please click it to activate your account before logging in.',
             ]);
         }
 
@@ -239,17 +241,12 @@ class AuthController extends Controller
                 } elseif (empty($user->social_provider)) {
                     $user->social_provider = $canonicalProvider;
                 }
-                // Auto-activate and verify existing users on SSO login
-                if (!$user->email_verified_at) {
-                    $user->email_verified_at = \Carbon\Carbon::now();
-                }
-                if (!$user->is_verified) {
-                    $user->is_verified = 1;
-                }
+                // Activate existing users on SSO login; verification is
+                // enforced separately by requireVerifiedEmail().
                 if ($user->status != 1) {
                     $user->status = 1;
                 }
-                
+
                 // Update photo from Microsoft if available and user doesn't have one
                 try {
                     $microsoftPhoto = null;
@@ -299,6 +296,9 @@ class AuthController extends Controller
             endif;
 
             $this->rememberSocialSubject($user, 'microsoft', $socialUser);
+            if ($blocked = $this->requireVerifiedEmail($user)) {
+                return $blocked;
+            }
             Auth::login($user, false);
             $request->session()->regenerate();
 
@@ -383,12 +383,6 @@ class AuthController extends Controller
                 } elseif (empty($user->social_provider)) {
                     $user->social_provider = $canonicalProvider;
                 }
-                if (! $user->email_verified_at) {
-                    $user->email_verified_at = \Carbon\Carbon::now();
-                }
-                if (! $user->is_verified) {
-                    $user->is_verified = 1;
-                }
                 if ($user->status != 1) {
                     $user->status = 1;
                 }
@@ -403,6 +397,9 @@ class AuthController extends Controller
             }
 
             $this->rememberSocialSubject($user, 'google', $socialUser);
+            if ($blocked = $this->requireVerifiedEmail($user)) {
+                return $blocked;
+            }
             Auth::login($user, false);
             $request->session()->regenerate();
 
@@ -486,17 +483,12 @@ class AuthController extends Controller
                 } elseif (empty($user->social_provider)) {
                     $user->social_provider = $canonicalProvider;
                 }
-                // Auto-activate and verify existing users on SSO login
-                if (!$user->email_verified_at) {
-                    $user->email_verified_at = \Carbon\Carbon::now();
-                }
-                if (!$user->is_verified) {
-                    $user->is_verified = 1;
-                }
+                // Activate existing users on SSO login; verification is
+                // enforced separately by requireVerifiedEmail().
                 if ($user->status != 1) {
                     $user->status = 1;
                 }
-                
+
                 // Update photo from LinkedIn if available and user doesn't have one
                 try {
                     $linkedinPhoto = null;
@@ -551,6 +543,9 @@ class AuthController extends Controller
             endif;
 
             $this->rememberSocialSubject($user, 'linkedin', $socialUser);
+            if ($blocked = $this->requireVerifiedEmail($user)) {
+                return $blocked;
+            }
             Auth::login($user, false);
             $request->session()->regenerate();
 
@@ -580,6 +575,66 @@ class AuthController extends Controller
         }
     }
 
+
+    /**
+     * When mail delivery works, social sign-in requires a verified email just
+     * like the form; the link is emailed and the user stays logged out until
+     * they click it. When mail cannot be delivered, accounts auto-verify so
+     * nobody is locked out. Returns a redirect when login must be blocked.
+     */
+    private function requireVerifiedEmail(User $user)
+    {
+        if ($user->is_verified && $user->email_verified_at) {
+            return null;
+        }
+
+        if (! \App\Support\EmailDeliverability::canSendEmail()) {
+            $user->is_verified = 1;
+            $user->email_verified_at = $user->email_verified_at ?: \Carbon\Carbon::now();
+            $user->verification_token = null;
+            $user->save();
+
+            return null;
+        }
+
+        // A brand-new signup was already emailed its link by UsersRepository;
+        // only mint and send one here when none exists yet.
+        if (empty($user->verification_token)) {
+            $user->verification_token = \Illuminate\Support\Str::random(64);
+            if (\Illuminate\Support\Facades\Schema::hasColumn('users', 'verification_sent_at')) {
+                $user->verification_sent_at = \Carbon\Carbon::now();
+            }
+            $user->save();
+
+            $req = new Request();
+            $req->merge(['email' => $user->email]);
+            $this->usersRepo->send_email($req, $user->verification_token);
+        }
+
+        return redirect('/login')
+            ->with('alert_class', 'warning')
+            ->with('alert', 'Please verify your email address to finish signing in. A verification link has been sent to '.$user->email.' — check your inbox (and spam folder), or request a new link below.');
+    }
+
+    /**
+     * Login-page "resend verification link" option for unverified accounts.
+     * The response never reveals whether an account exists.
+     */
+    public function resendVerification(Request $request)
+    {
+        $request->validate(['email' => ['required', 'email']]);
+
+        try {
+            $this->usersRepo->resend_verification((string) $request->input('email'));
+        } catch (\Throwable $e) {
+            \Log::error('Verification resend failed', ['error' => $e->getMessage()]);
+        }
+
+        return back()->with([
+            'alert_class' => 'success',
+            'alert' => 'If an unverified account exists for that email, a new verification link has been sent. It is valid for '.\App\Repositories\UsersRepository::VERIFICATION_LINK_TTL_HOURS.' hours.',
+        ]);
+    }
 
     /**
      * Persist the provider subject so future sign-ins match on it, not on email.
