@@ -33,6 +33,12 @@ class UsersRepository {
     /** How long an emailed verification link stays valid. */
     public const VERIFICATION_LINK_TTL_HOURS = 24;
 
+    /** Minimum wait between verification emails for one account. */
+    public const VERIFICATION_RESEND_COOLDOWN_SECONDS = 60;
+
+    /** Most verification emails one account may receive per day. */
+    public const VERIFICATION_RESEND_MAX_PER_DAY = 5;
+
     public function save(Request $request,$is_social=false){
 
         $verification_token = null;
@@ -291,6 +297,10 @@ class UsersRepository {
     /**
      * Rotate the verification token for an unverified account and email a
      * fresh link. Returns true when a link was (re)sent.
+     *
+     * Besides the per-IP route throttle, the account itself is paced with the
+     * standard measures: a cooldown between emails and a daily cap, so a
+     * victim's inbox cannot be flooded even from many IPs.
      */
     public function resend_verification(string $email): bool
     {
@@ -300,9 +310,28 @@ class UsersRepository {
             return false;
         }
 
+        $hasSentAt = \Illuminate\Support\Facades\Schema::hasColumn('users', 'verification_sent_at');
+
+        if ($hasSentAt && $user->verification_sent_at
+            && Carbon::parse($user->verification_sent_at)
+                ->addSeconds(self::VERIFICATION_RESEND_COOLDOWN_SECONDS)->isFuture()) {
+            return false;
+        }
+
+        try {
+            $dailyKey = 'verify-resend-count:'.sha1(strtolower($email));
+            $sentToday = (int) \Illuminate\Support\Facades\Cache::get($dailyKey, 0);
+            if ($sentToday >= self::VERIFICATION_RESEND_MAX_PER_DAY) {
+                return false;
+            }
+            \Illuminate\Support\Facades\Cache::put($dailyKey, $sentToday + 1, Carbon::now()->addDay());
+        } catch (\Throwable $e) {
+            \Log::warning('Verification resend daily-cap check unavailable: '.$e->getMessage());
+        }
+
         $token = Str::random(64);
         $user->verification_token = $token;
-        if (\Illuminate\Support\Facades\Schema::hasColumn('users', 'verification_sent_at')) {
+        if ($hasSentAt) {
             $user->verification_sent_at = Carbon::now();
         }
         $user->save();
