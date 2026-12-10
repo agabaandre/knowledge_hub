@@ -731,6 +731,9 @@
 
     function khubApplyGoogleTranslateWhenReady(googleCode, attempt) {
         attempt = attempt || 0;
+        if (typeof window.khubEnsureGoogleTranslateLoaded === 'function') {
+            window.khubEnsureGoogleTranslateLoaded();
+        }
         if (typeof window.khubApplyGoogleTranslate === 'function') {
             if (window.khubGoogleTranslateReady) {
                 window.khubApplyGoogleTranslate(googleCode);

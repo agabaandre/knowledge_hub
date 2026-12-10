@@ -36,6 +36,23 @@
         return true;
     };
 
+    window.khubGoogleTranslateAllowed = @json(! \App\Models\SiteLanguage::isBackendRequest());
+
+    /**
+     * The widget script is only server-rendered when the page already loads in a
+     * Google-translated locale. When the visitor switches language without a page
+     * reload (AJAX swap), inject it on demand; googleTranslateElementInit then
+     * flushes khubPendingGoogleTranslate.
+     */
+    window.khubEnsureGoogleTranslateLoaded = function () {
+        if (!window.khubGoogleTranslateAllowed || window.khubGoogleTranslateReady) return;
+        if (document.querySelector('script[src*="translate_a/element.js"]')) return;
+        var s = document.createElement('script');
+        s.type = 'text/javascript';
+        s.src = 'https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
+        document.head.appendChild(s);
+    };
+
     function googleTranslateElementInit() {
         if (!document.getElementById('google_translate_element')) {
             return;
@@ -141,6 +158,7 @@
                 return;
             }
             window.khubPendingGoogleTranslate = lang;
+            window.khubEnsureGoogleTranslateLoaded();
             return;
         }
 
